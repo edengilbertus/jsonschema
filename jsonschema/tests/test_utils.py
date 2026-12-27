@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from math import nan
 from unittest import TestCase
 
-from jsonschema._utils import equal, uniq
+from jsonschema._utils import equal, find_additional_properties, uniq
 
 
 class Unhashable:
@@ -226,4 +226,48 @@ class TestUniq(TestCase):
         )
         self.assertTrue(
             uniq([{"k": Unhashable(1)}, {"k": Unhashable(2)}]),
+        )
+
+
+class TestFindAdditionalProperties(TestCase):
+    def test_independent_backreferences(self):
+        schema = {"patternProperties": {r"(a)\1": True, r"(b)\1": True}}
+        self.assertEqual(
+            list(
+                find_additional_properties(
+                    {"aa": 1, "bb": 2, "cc": 3},
+                    schema,
+                ),
+            ),
+            ["cc"],
+        )
+
+    def test_inline_flags_do_not_leak_or_error(self):
+        schema_second = {"patternProperties": {"foo": True, "(?i)bar": True}}
+        self.assertEqual(
+            list(
+                find_additional_properties(
+                    {"BAR": 1, "baz": 2},
+                    schema_second,
+                ),
+            ),
+            ["baz"],
+        )
+
+        schema_first = {"patternProperties": {"(?i)foo": True, "bar": True}}
+        self.assertEqual(
+            list(
+                find_additional_properties(
+                    {"FOO": 1, "BAR": 2},
+                    schema_first,
+                ),
+            ),
+            ["BAR"],
+        )
+
+    def test_empty_pattern(self):
+        schema = {"patternProperties": {"": True}}
+        self.assertEqual(
+            list(find_additional_properties({"anything": 1}, schema)),
+            [],
         )

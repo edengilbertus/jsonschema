@@ -85,18 +85,14 @@ def find_additional_properties(instance, schema):
         return
     properties = schema.get("properties")
     pattern_properties = schema.get("patternProperties")
-    search = None
+    searches = None
     for property in instance:
         if properties and property in properties:
             continue
         if pattern_properties:
-            if search is None:
-                patterns = "|".join(pattern_properties)
-                if not patterns:
-                    pattern_properties = None
-                else:
-                    search = re.compile(patterns).search
-            if search is not None and search(property):
+            if searches is None:
+                searches = [re.compile(p).search for p in pattern_properties]
+            if any(search(property) for search in searches):
                 continue
         yield property
 
